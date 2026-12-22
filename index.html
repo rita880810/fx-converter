@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>即時匯率換算機</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok-bg: #ecfdf5;
+      --ok-text: #047857;
+      --warn-bg: #fffbeb;
+      --warn-text: #b45309;
+      --shadow: 0 18px 40px -20px rgba(15, 23, 42, 0.16);
+      --radius: 20px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-subtle: #1e293b;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #334155;
+        --accent: #60a5fa;
+        --accent-hover: #93c5fd;
+        --accent-soft: rgba(59, 130, 246, 0.14);
+        --ok-bg: rgba(16, 185, 129, 0.15);
+        --ok-text: #6ee7b7;
+        --warn-bg: rgba(245, 158, 11, 0.16);
+        --warn-text: #fcd34d;
+        --shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 90%, rgba(14, 165, 233, 0.12), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      line-height: 1.5;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px 24px 22px;
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .header h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .status-badge.live {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: transparent;
+    }
+
+    .status-badge.offline {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: transparent;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .converter-box {
+      display: grid;
+      gap: 12px;
+    }
+
+    .field-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .field-card:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .field-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    select.currency-select {
+      appearance: none;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 34px 10px 12px;
+      font-size: 0.96rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-width: 138px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+                        linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+      background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    select.currency-select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    input.amount-input,
+    .result-display {
+      flex: 1;
+      min-width: 0;
+      text-align: right;
+      font-size: 1.55rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      background: transparent;
+      border: none;
+      outline: none;
+    }
+
+    .result-display {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      user-select: all;
+    }
+
+    .swap-wrap {
+      display: flex;
+      justify-content: center;
+      margin: -6px 0;
+      z-index: 2;
+    }
+
+    .swap-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--accent);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      transition: transform 0.25s ease, background-color 0.2s, border-color 0.2s;
+    }
+
+    .swap-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      transform: rotate(180deg);
+    }
+
+    .quick-amounts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chip:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .rate-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: var(--accent-soft);
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .copy-btn {
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+
+    .copy-btn:hover {
+      opacity: 0.9;
+    }
+
+    .overview {
+      margin-top: 22px;
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+    }
+
+    .overview-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .refresh-btn {
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .refresh-btn:hover {
+      text-decoration: underline;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .mini-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    .mini-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .mini-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .mini-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .mini-val {
+      font-size: 1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .footer {
+      margin-top: 18px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 440px) {
+      .app {
+        padding: 22px 16px 18px;
+      }
+
+      .input-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      select.currency-select {
+        width: 100%;
+      }
+
+      input.amount-input,
+      .result-display {
+        text-align: left;
+        font-size: 1.45rem;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div>
+        <h1>💱 即時匯率換算機</h1>
+        <p>輸入金額，一秒換算常用外幣</p>
+      </div>
+      <span id="statusBadge" class="status-badge">
+        <span class="dot"></span>
+        <span id="statusText">載入中...</span>
+      </span>
+    </header>
+
+    <section class="converter-box" aria-label="匯率換算">
+      <div class="field-card">
+        <div class="field-label">
+          <span>從（原始幣別）</span>
+          <span id="fromName">新台幣</span>
+        </div>
+        <div class="input-row">
+          <select id="fromCurrency" class="currency-select" aria-label="選擇原始幣別"></select>
+          <input
+            id="amountInput"
+            class="amount-input"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="any"
+            value="1000"
+            placeholder="0"
+            aria-label="輸入換算金額"
+          />
+        </div>
+      </div>
+
+      <div class="swap-wrap">
+        <button id="swapBtn" class="swap-btn" type="button" title="互換幣別" aria-label="互換幣別">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 16V4m0 0L3 8m4-4l4 4" />
+            <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="field-card">
+        <div class="field-label">
+          <span>換成（目標幣別）</span>
+          <span id="toName">日圓</span>
+        </div>
+        <div class="input-row">
+          <select id="toCurrency" class="currency-select" aria-label="選擇目標幣別"></select>
+          <div id="resultDisplay" class="result-display" aria-live="polite">0</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="quick-amounts" aria-label="常用金額快選">
+      <button class="chip" type="button" data-amount="100">100</button>
+      <button class="chip" type="button" data-amount="500">500</button>
+      <button class="chip" type="button" data-amount="1000">1,000</button>
+      <button class="chip" type="button" data-amount="5000">5,000</button>
+      <button class="chip" type="button" data-amount="10000">10,000</button>
+    </div>
+
+    <div class="rate-summary">
+      <span id="rateLine">1 TWD ≈ -- JPY</span>
+      <button id="copyBtn" class="copy-btn" type="button">複製結果</button>
+    </div>
+
+    <section class="overview" aria-label="常用幣別一覽">
+      <div class="overview-title">
+        <span>同金額換算一覽（點擊切換目標幣別）</span>
+        <button id="refreshBtn" class="refresh-btn" type="button">重新整理匯率</button>
+      </div>
+      <div id="overviewGrid" class="grid"></div>
+    </section>
+
+    <footer class="footer">
+      <p id="sourceInfo">資料來源：準備連線中，失敗時將自動切換為內建離線參考匯率</p>
+    </footer>
+  </main>
+
+  <script>
+    const CURRENCIES = [
+      { code: "TWD", flag: "🇹🇼", name: "新台幣", decimals: 0 },
+      { code: "USD", flag: "🇺🇸", name: "美元", decimals: 2 },
+      { code: "JPY", flag: "🇯🇵", name: "日圓", decimals: 0 },
+      { code: "EUR", flag: "🇪🇺", name: "歐元", decimals: 2 },
+      { code: "CNY", flag: "🇨🇳", name: "人民幣", decimals: 2 },
+      { code: "KRW", flag: "🇰🇷", name: "韓元", decimals: 0 },
+      { code: "GBP", flag: "🇬🇧", name: "英鎊", decimals: 2 },
+      { code: "HKD", flag: "🇭🇰", name: "港幣", decimals: 2 }
+    ];
+
+    const QUICK_LIST = ["TWD", "USD", "JPY", "EUR", "CNY", "KRW"];
+
+    // 內建靜態備用匯率（以 1 TWD 為基準的近似參考值）
+    const FALLBACK_RATES = {
+      TWD: 1,
+      USD: 0.0312,
+      JPY: 4.78,
+      EUR: 0.0294,
+      CNY: 0.226,
+      KRW: 43.5,
+      GBP: 0.0246,
+      HKD: 0.243
+    };
+
+    const API_URL = "https://open.er-api.com/v6/latest/TWD";
+
+    let rates = { ...FALLBACK_RATES };
+    let isLive = false;
+
+    const fromSelect = document.getElementById("fromCurrency");
+    const toSelect = document.getElementById("toCurrency");
+    const amountInput = document.getElementById("amountInput");
+    const resultDisplay = document.getElementById("resultDisplay");
+    const fromName = document.getElementById("fromName");
+    const toName = document.getElementById("toName");
+    const rateLine = document.getElementById("rateLine");
+    const overviewGrid = document.getElementById("overviewGrid");
+    const statusBadge = document.getElementById("statusBadge");
+    const statusText = document.getElementById("statusText");
+    const sourceInfo = document.getElementById("sourceInfo");
+    const swapBtn = document.getElementById("swapBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+
+    function getCurrency(code) {
+      return CURRENCIES.find((c) => c.code === code) || CURRENCIES[0];
+    }
+
+    function populateSelects() {
+      const optionsHtml = CURRENCIES.map(
+        (c) => `<option value="${c.code}">${c.flag} ${c.code}</option>`
+      ).join("");
+      fromSelect.innerHTML = optionsHtml;
+      toSelect.innerHTML = optionsHtml;
+      fromSelect.value = "TWD";
+      toSelect.value = "JPY";
+    }
+
+    function formatValue(val, code) {
+      if (!Number.isFinite(val)) return "0";
+      const cur = getCurrency(code);
+      const maxFrac = val !== 0 && Math.abs(val) < 1 ? 4 : Math.max(cur.decimals, 2);
+      const minFrac = val !== 0 && Math.abs(val) < 1 ? 2 : cur.decimals;
+      return val.toLocaleString("zh-TW", {
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac
+      });
+    }
+
+    function convert(amount, fromCode, toCode) {
+      const fromRate = rates[fromCode];
+      const toRate = rates[toCode];
+      if (!fromRate || !toRate) return 0;
+      const inTwd = amount / fromRate;
+      return inTwd * toRate;
+    }
+
+    function updateUI() {
+      const raw = parseFloat(amountInput.value);
+      const amount = Number.isFinite(raw) && raw >= 0 ? raw : 0;
+      const fromCode = fromSelect.value;
+      const toCode = toSelect.value;
+
+      fromName.textContent = getCurrency(fromCode).name;
+      toName.textContent = getCurrency(toCode).name;
+
+      const converted = convert(amount, fromCode, toCode);
+      resultDisplay.textContent = formatValue(converted, toCode);
+
+      const unitRate = convert(1, fromCode, toCode);
+      rateLine.textContent = `1 ${fromCode} ≈ ${unitRate.toLocaleString("zh-TW", {
+        maximumFractionDigits: unitRate < 1 ? 4 : 3
+      })} ${toCode}`;
+
+      renderOverview(amount, fromCode, toCode);
+    }
+
+    function renderOverview(amount, fromCode, toCode) {
+      overviewGrid.innerHTML = QUICK_LIST.map((code) => {
+        const cur = getCurrency(code);
+        const val = convert(amount, fromCode, code);
+        const activeClass = code === toCode ? " active" : "";
+        return `
+          <div class="mini-card${activeClass}" data-target="${code}" role="button" tabindex="0">
+            <div class="mini-top">
+              <span>${cur.flag} ${cur.code}</span>
+              <span>${cur.name}</span>
+            </div>
+            <div class="mini-val">${formatValue(val, code)}</div>
+          </div>
+        `;
+      }).join("");
+
+      overviewGrid.querySelectorAll(".mini-card").forEach((card) => {
+        const selectTarget = () => {
+          toSelect.value = card.dataset.target;
+          updateUI();
+        };
+        card.addEventListener("click", selectTarget);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectTarget();
+          }
+        });
+      });
+    }
+
+    function setOfflineNotice() {
+      isLive = false;
+      rates = { ...FALLBACK_RATES };
+      statusBadge.className = "status-badge offline";
+      statusText.textContent = "離線參考匯率";
+      sourceInfo.textContent = "目前顯示離線參考匯率（僅供概算參考，實際交易請以銀行牌告為準）";
+      updateUI();
+    }
+
+    async function fetchRates() {
+      statusBadge.className = "status-badge";
+      statusText.textContent = "更新中...";
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+
+      try {
+        const res = await fetch(API_URL, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.rates) throw new Error("Invalid format");
+
+        const merged = { ...FALLBACK_RATES };
+        CURRENCIES.forEach((c) => {
+          if (typeof data.rates[c.code] === "number") {
+            merged[c.code] = data.rates[c.code];
+          }
+        });
+        rates = merged;
+        isLive = true;
+
+        const updatedDate = data.time_last_update_utc
+          ? new Date(data.time_last_update_utc).toLocaleDateString("zh-TW")
+          : "今日";
+        statusBadge.className = "status-badge live";
+        statusText.textContent = "即時匯率";
+        sourceInfo.textContent = `資料來源：ExchangeRate-API（更新日期：${updatedDate}；僅供參考）`;
+        updateUI();
+      } catch (_err) {
+        clearTimeout(timer);
+        setOfflineNotice();
+      }
+    }
+
+    amountInput.addEventListener("input", updateUI);
+    fromSelect.addEventListener("change", updateUI);
+    toSelect.addEventListener("change", updateUI);
+
+    swapBtn.addEventListener("click", () => {
+      const prevFrom = fromSelect.value;
+      fromSelect.value = toSelect.value;
+      toSelect.value = prevFrom;
+      updateUI();
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        amountInput.value = chip.dataset.amount;
+        updateUI();
+      });
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      const text = `${amountInput.value || 0} ${fromSelect.value} = ${resultDisplay.textContent} ${toSelect.value}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = "已複製！";
+      } catch (_e) {
+        copyBtn.textContent = "請手動選取";
+      }
+      setTimeout(() => {
+        copyBtn.textContent = "複製結果";
+      }, 1500);
+    });
+
+    refreshBtn.addEventListener("click", fetchRates);
+
+    populateSelects();
+    updateUI();
+    fetchRates();
+  </script>
+</body>
+</html>
